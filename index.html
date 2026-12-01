@@ -566,10 +566,10 @@ function go(v) {
   history.replaceState(null, '', '#' + v);
   toggleSide(false); window.scrollTo(0, 0); R[v]();
 }
-$('nav').innerHTML = MENU.map((m, i) => `
-  <button data-nav="${m[0]}" onclick="go('${m[0]}')" class="nav-btn w-full flex items-start gap-3 px-5 py-3 text-left text-sm text-teal-100/80">
+$('nav').innerHTML = MENU.map(m => `
+  <button data-nav="${m[0]}" onclick="go('${m[0]}')" class="nav-btn w-full flex items-center gap-3 px-5 py-3.5 text-left text-sm text-teal-100/80">
     <span class="text-lg leading-5" aria-hidden="true">${m[1]}</span>
-    <span><span class="block text-[10px] opacity-60 tracking-wider">MENU ${i + 1}</span>${m[2]}</span>
+    <span class="leading-snug">${m[2]}</span>
   </button>`).join('');
 
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeModal(); toggleSide(false); } });
