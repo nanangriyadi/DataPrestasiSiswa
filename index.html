@@ -39,7 +39,7 @@ tailwind.config = { theme: { extend: {
 <!-- ====== KONFIGURASI ====== -->
 <script>
   // Tempel URL Web App Apps Script (berakhiran /exec). Kosong = data contoh.
-  const API_URL = 'https://script.google.com/macros/s/AKfycbyCWXOU7hTR1Cq45h9kqQo5JfYoQYi68eA_9pISnLrnzl0n7Yl6DdRHQGPy0WF-oDwF/exec';
+  const API_URL = 'https://script.google.com/macros/s/AKfycbwr_UhbZTZm3pydgqMdwHyIdhRi7FoiXRcRh973r0cKjgOPmUtsfYpEA1S6Q4tMdkM/exec';
 </script>
 
 <div id="overlay" class="hidden fixed inset-0 z-30 bg-teal-900/50 lg:hidden" onclick="toggleSide(false)"></div>
@@ -136,7 +136,7 @@ tailwind.config = { theme: { extend: {
     <section data-view="dokumentasi" class="hidden space-y-5">
       <div>
         <h1 class="font-serif text-3xl sm:text-4xl font-bold">Dokumentasi Keikutsertaan Lomba</h1>
-        <p class="text-sm text-slate-500 mt-1"><b id="dTotal" class="text-teal-700">0 dokumentasi</b> · foto kegiatan siswa saat mengikuti lomba</p>
+        <p class="text-sm text-slate-500 mt-1"><b id="dTotal" class="text-teal-700">0 dokumentasi</b> · foto dari kolom Dokumentasi Lomba pada sheet</p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <input id="dq" type="search" placeholder="Cari siswa atau nama lomba…" class="bg-white rounded-full px-4 py-2 text-xs w-56 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-teal-700/40">
@@ -218,8 +218,7 @@ tailwind.config = { theme: { extend: {
 <script>
 // ---------- Data contoh (dipakai bila API_URL kosong) ----------
 const DEMO = {
-  data: [{id:2,timestamp:'16/04/2026 11:58:42',nama:'BAGAS KURNIAWAN',nisn:'0099151521',cabang:'FLS3N',bidang:'TARI',tingkat:'Kabupaten',tahun:'2026',sertifikat:'',juara:'JUARA 2'}],
-  dokumentasi: [{id:2,timestamp:'',nama:'BAGAS KURNIAWAN',lomba:'FLS3N Tari Tingkat Kabupaten',tanggal:'16/04/2026',tahun:'2026',keterangan:'Persiapan dan penampilan di panggung lomba.',foto:''}],
+  data: [{id:2,timestamp:'16/04/2026 11:58:42',nama:'BAGAS KURNIAWAN',nisn:'0099151521',cabang:'FLS3N',bidang:'TARI',tingkat:'Kabupaten',tahun:'2026',sertifikat:'',juara:'JUARA 2',dokumentasi:''}],
   pembinaan: [
     {id:2,timestamp:'',program:'Pembinaan Seni Tari',bidang:'FLS3N – Tari',pembina:'Bu Sari, S.Pd',jadwal:'Selasa & Kamis, 13.00',tempat:'Aula sekolah',siswa:'Bagas Kurniawan',status:'Aktif',keterangan:'Persiapan lomba tingkat provinsi'},
     {id:3,timestamp:'',program:'Latihan Atletik Dasar',bidang:'O2SN – Atletik',pembina:'Pak Joko, S.Pd',jadwal:'Sabtu, 07.00',tempat:'Lapangan',siswa:'',status:'Rencana',keterangan:''}
@@ -295,6 +294,16 @@ const certViewer = (list, name) => list.length ? list.map(p => `
     ${p.id ? '<p class="text-[11px] text-slate-400 mt-2">Jika pratinjau meminta akses, atur berbagi file di Google Drive ke “Siapa saja yang memiliki link”.</p>' : ''}
   </div>`).join('') : '<p class="text-sm text-slate-400">Belum ada sertifikat yang diunggah.</p>';
 
+// Dokumentasi = kolom J ("Dokumentasi Lomba") pada sheet prestasi
+function buildDok(rows) {
+  return rows.filter(d => driveIds(d.dokumentasi).length).map(d => ({
+    id: d.id, nama: d.nama,
+    lomba: [d.cabang, d.bidang].filter(Boolean).join(' – ') + (d.tingkat ? ' · ' + d.tingkat : ''),
+    tanggal: (d.timestamp || '').split(' ')[0], tahun: d.tahun,
+    keterangan: d.juara ? 'Hasil: ' + d.juara : '', foto: d.dokumentasi
+  }));
+}
+
 // ---------- Ambil data (JSONP) ----------
 function jsonp(url) {
   return new Promise((resolve, reject) => {
@@ -318,7 +327,7 @@ async function loadData() {
       if (res.error) throw new Error(res.error);
       $('src').textContent = '● Google Sheets';
     }
-    ALL = res.data || []; DOK = res.dokumentasi || []; PEM = res.pembinaan || [];
+    ALL = res.data || []; DOK = buildDok(ALL); PEM = res.pembinaan || [];
     $('hTime').textContent = $('hTime2').textContent = 'Diperbarui: ' + new Date().toLocaleString('id-ID', { day:'numeric', month:'long', year:'numeric', hour:'2-digit', minute:'2-digit' });
   } catch (e) {
     ALL = []; DOK = []; PEM = [];
@@ -434,7 +443,7 @@ R.dokumentasi = () => {
   const rows = DOK.filter(d => (!q || [d.nama, d.lomba, d.keterangan].join(' ').toLowerCase().includes(q)) && (!y || tahunOf(d) === y));
   $('dTotal').textContent = rows.length + ' dokumentasi';
   $('dEmpty').classList.toggle('hidden', rows.length > 0);
-  $('dEmpty').innerHTML = DOK.length ? 'Tidak ada dokumentasi yang cocok.' : 'Belum ada data dokumentasi. Isi tab <b>Dokumentasi</b> di Google Sheet (kolom: Nama Siswa, Nama Lomba, Tanggal, Tahun, Keterangan, Foto Dokumentasi), lalu klik Refresh.';
+  $('dEmpty').innerHTML = DOK.length ? 'Tidak ada dokumentasi yang cocok.' : 'Belum ada foto dokumentasi. Foto diambil dari kolom <b>J (Dokumentasi Lomba)</b> pada sheet data prestasi. Pastikan kolom itu berisi link Google Drive, lalu klik Refresh.';
   $('dGrid').innerHTML = rows.map(d => {
     const ps = driveIds(d.foto);
     const cover = ps.length ? imgTag(ps[0], d.lomba, 600, 'w-full h-48 object-cover', 'h-48')
