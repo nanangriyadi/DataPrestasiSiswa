@@ -199,7 +199,7 @@ tailwind.config = { theme: { extend: {
 
 <!-- ====== POPUP (dipakai prestasi, sertifikat, dokumentasi) ====== -->
 <div id="modal" class="hidden fixed inset-0 z-50 bg-teal-900/60 p-4 overflow-y-auto" onclick="if(event.target===this)closeModal()" role="dialog" aria-modal="true" aria-labelledby="mNama">
-  <div class="card fade-in max-w-2xl mx-auto my-6 overflow-hidden">
+  <div id="mCard" class="card fade-in max-w-2xl mx-auto my-6 overflow-hidden">
     <div class="bg-teal-800 text-white px-6 py-5 flex items-start justify-between gap-4">
       <div class="flex items-center gap-4">
         <div id="mAvatar" class="w-14 h-14 rounded-2xl bg-gold text-teal-900 font-serif font-bold text-2xl flex items-center justify-center shrink-0"></div>
@@ -280,6 +280,20 @@ function imgFail(el) {
   el.replaceWith(d);
 }
 const imgTag = (p, alt, sz, cls, h) => `<img src="${esc(thumb(p, sz))}" alt="${esc(alt)}" class="${cls}" loading="lazy" referrerpolicy="no-referrer" data-h="${h}" onerror="imgFail(this)">`;
+
+// Pratinjau berkas Drive (PDF / gambar) lewat /preview
+const previewUrl = p => `https://drive.google.com/file/d/${p.id}/preview`;
+const dlUrl = p => `https://drive.google.com/uc?export=download&id=${p.id}`;
+const certViewer = (list, name) => list.length ? list.map(p => `
+  <div class="mb-5 last:mb-0">
+    ${p.id ? `<iframe src="${previewUrl(p)}" class="w-full h-[70vh] rounded-xl border border-slate-200 bg-cream" loading="lazy" allow="autoplay" title="Sertifikat ${esc(name)}"></iframe>`
+           : '<p class="text-sm text-slate-500 mb-2">Berkas bukan dari Google Drive, buka lewat tombol di bawah.</p>'}
+    <div class="flex flex-wrap gap-2 mt-3">
+      <a href="${esc(p.url)}" target="_blank" rel="noopener" class="text-xs font-semibold bg-teal-800 text-white rounded-lg px-3 py-2 hover:bg-teal-700">Buka di tab baru ↗</a>
+      ${p.id ? `<a href="${dlUrl(p)}" target="_blank" rel="noopener" class="text-xs font-semibold border border-teal-700/30 text-teal-800 rounded-lg px-3 py-2 hover:bg-cream">⬇ Unduh</a>` : ''}
+    </div>
+    ${p.id ? '<p class="text-[11px] text-slate-400 mt-2">Jika pratinjau meminta akses, atur berbagi file di Google Drive ke “Siapa saja yang memiliki link”.</p>' : ''}
+  </div>`).join('') : '<p class="text-sm text-slate-400">Belum ada sertifikat yang diunggah.</p>';
 
 // ---------- Ambil data (JSONP) ----------
 function jsonp(url) {
@@ -399,13 +413,18 @@ R.sertifikat = () => {
   $('sEmpty').classList.toggle('hidden', rows.length > 0);
   $('sGrid').innerHTML = rows.map(d => {
     const p = driveIds(d.sertifikat)[0];
-    return `<button onclick="openPrestasi(${d.id})" class="card overflow-hidden text-left hover:-translate-y-0.5 transition-transform focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-700">
-      <div class="bg-cream">${imgTag(p, 'Sertifikat ' + d.nama, 600, 'w-full h-48 object-cover', 'h-48')}</div>
+    return `<div role="button" tabindex="0" onclick="openPrestasi(${d.id})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openPrestasi(${d.id})}" class="card overflow-hidden text-left cursor-pointer hover:-translate-y-0.5 transition-transform focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-700">
+      <div class="relative bg-cream h-56 overflow-hidden">
+        ${p.id ? `<iframe src="${previewUrl(p)}" class="w-full h-full pointer-events-none" loading="lazy" tabindex="-1" title="Pratinjau sertifikat ${esc(d.nama)}"></iframe>`
+               : '<div class="h-full flex items-center justify-center text-5xl">📄</div>'}
+        <div class="absolute inset-0"></div>
+        <span class="absolute bottom-2 right-2 bg-teal-900/85 text-white text-[11px] font-semibold rounded-full px-3 py-1">Klik untuk memperbesar</span>
+      </div>
       <div class="p-4">
         <p class="font-serif font-bold text-lg leading-tight">${esc(d.nama)}</p>
         <p class="text-xs text-slate-500 mt-1">${esc([d.cabang, d.bidang].filter(Boolean).join(' · '))}</p>
         <div class="flex flex-wrap items-center gap-2 mt-3">${juaraPill(d)}${pill(d.tingkat, 'bg-teal-50 text-teal-800')}<span class="text-xs text-slate-400">${esc(d.tahun)}</span></div>
-      </div></button>`;
+      </div></div>`;
   }).join('');
 };
 
@@ -505,6 +524,7 @@ R.laporan = () => {
 
 // ================= POPUP =================
 function showModal(c) {
+  $('mCard').classList.toggle('max-w-4xl', !!c.wide); $('mCard').classList.toggle('max-w-2xl', !c.wide);
   $('mAvatar').textContent = c.avatar; $('mNama').textContent = c.title; $('mSub').textContent = c.sub;
   $('mBadges').innerHTML = c.badges;
   $('mBody').innerHTML = c.fields.map(([k, v]) => `<div><dt class="text-[11px] text-slate-500">${k}</dt><dd class="font-semibold">${esc(v) || '–'}</dd></div>`).join('');
@@ -523,7 +543,7 @@ function openPrestasi(id) {
     avatar: (d.nama || '?').trim().charAt(0).toUpperCase(), title: d.nama, sub: `NISN ${d.nisn || '-'} · ${d.cabang || ''} ${d.tahun || ''}`,
     badges: juaraPill(d) + pill(d.tingkat, 'bg-teal-50 text-teal-800') + pill(d.cabang, 'bg-amber-50 text-amber-800'),
     fields: [['Nama siswa', d.nama], ['NISN', d.nisn], ['Cabang lomba', d.cabang], ['Bidang lomba', d.bidang], ['Tingkat lomba', d.tingkat], ['Tahun keikutsertaan', d.tahun], ['Juara', d.juara], ['Diisi pada', d.timestamp]],
-    label: 'SERTIFIKAT LOMBA', photos: photoGrid(driveIds(d.sertifikat), 'Sertifikat ' + d.nama, 'w-full max-h-96 object-contain', 'h-40', 'Belum ada sertifikat yang diunggah.')
+    wide: true, label: 'SERTIFIKAT LOMBA', photos: certViewer(driveIds(d.sertifikat), d.nama)
   });
 }
 function openDok(id) {
